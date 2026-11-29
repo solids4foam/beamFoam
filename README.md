@@ -108,6 +108,12 @@ The cases run in `tutorialsTest-regression`, so the tutorials stay clean. CI
 runs the same tests on every push and pull request. `beamTunnel` is not
 tested, because it needs moorFV.
 
+A tutorial without a `regressionTest.sh` fails the tests, so a new tutorial
+must come with one. Check what the new feature does, against an analytical or
+published result where possible; `tutorials/RegressionFunctions` reads any
+column of a `postProcessing` `.dat` file by name. A case that cannot run in CI
+is added to `SKIP_CASES` in `tutorials/Alltest-regression`, with the reason.
+
 If a change is meant to alter results, update the reference values in the
 affected `regressionTest.sh` files in the same pull request and say why.
 
