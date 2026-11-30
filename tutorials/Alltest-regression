@@ -8,8 +8,10 @@
 #     Alltest-regression
 #
 # Description
-#     Runs the regression tests of the tutorials: every case with a
-#     regressionTest.sh, or the cases given. Each case is copied to
+#     Runs the regression tests of the tutorials: every case with an Allrun,
+#     or the cases given. A case without a regressionTest.sh fails, so every
+#     new tutorial must come with one; a case that cannot be tested here is
+#     added to SKIP_CASES, with the reason. Each case is copied to
 #     ../tutorialsTest-regression and tested there, so the tutorials stay
 #     clean. Plotting (gnuplot, open) is turned off.
 #
@@ -90,12 +92,7 @@ else
         case " $SKIP_CASES " in
             *" $caseName "*) continue ;;
         esac
-        if [ -f "$caseName/regressionTest.sh" ]
-        then
-            cases="$cases $caseName"
-        else
-            echo "Warning: $caseName has no regressionTest.sh"
-        fi
+        cases="$cases $caseName"
     done
 fi
 
@@ -125,7 +122,10 @@ testCase()
 
     if [ ! -f "$tutorialsDir/$caseName/regressionTest.sh" ]
     then
-        echo "FAIL $caseName: no regressionTest.sh" > "$outDir/$caseName.result"
+        echo "FAIL $caseName: no regressionTest.sh; add one (see" \
+            "tutorials/cantilever/regressionTest.sh) or add the case to" \
+            "SKIP_CASES in tutorials/Alltest-regression with the reason" \
+            > "$outDir/$caseName.result"
         printf '%-40s %s\n' "$caseName" "FAIL (no regressionTest.sh)"
         return
     fi
@@ -161,7 +161,12 @@ do
         nFailed=$((nFailed + 1))
         echo
         echo "---- $caseName"
-        grep -E '^FAIL|FAILED' "$outDir/$caseName.log" 2> /dev/null
+        if [ -f "$outDir/$caseName.log" ]
+        then
+            grep -E '^FAIL|FAILED' "$outDir/$caseName.log"
+        else
+            cat "$outDir/$caseName.result" 2> /dev/null
+        fi
     fi
 done
 
