@@ -46,8 +46,18 @@ jobs:
     steps:
       - name: Install git and python3 on container
         run: |
-          apt update
-          apt install -y git python3
+          # Retry: the Ubuntu mirrors sometimes time out
+          apt_opts="-o Acquire::Retries=5 -o Acquire::http::Timeout=20"
+          for attempt in 1 2 3
+          do
+              apt-get $apt_opts update \
+               && apt-get $apt_opts install -y git python3 \
+               && break
+              echo "apt attempt $attempt failed; retrying in 30 s"
+              sleep 30
+          done
+          command -v git
+          command -v python3
 
       - name: Checkout repository
         uses: actions/checkout@v4
