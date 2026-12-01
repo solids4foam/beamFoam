@@ -5,3 +5,4 @@ cd "${0%/*}" || exit 1
 cleanCase
 rm -rf constant/polyMesh
 rm -f 0/ref* 0/pointW
+rm -rf restartTest
