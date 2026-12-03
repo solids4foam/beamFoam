@@ -24,10 +24,19 @@
 #     regression::run takes --check-only, to check an existing run without
 #     running the case again.
 #
+#     A restart test runs the case again from a written time, in restartTest,
+#     and compares its tables with those of the uninterrupted run:
+#
+#         regression::restart 0.5
+#         regression::check "Restart: largest difference in w_x" \
+#             "$(regression::columnDifference postProcessing/0/tip.dat \
+#                 restartTest/postProcessing/0.5/tip.dat w_x)" 0 0 1e-8
+#
 #------------------------------------------------------------------------------
 
 regression_failures=0
 regression_checks=0
+regression_checkOnly=false
 
 # Run the case with Allrun, unless --check-only is given. Stops the test if
 # the solver did not finish
@@ -41,6 +50,8 @@ regression::run()
             --check-only) checkOnly=true ;;
         esac
     done
+
+    regression_checkOnly="$checkOnly"
 
     if [ "$checkOnly" = false ]
     then
@@ -117,6 +128,91 @@ regression::column()
         }
         END { if (found) print result; else { print "missing"; exit 1 } }
     ' "$file"
+}
+
+
+# Restart the case from the written time <time>, in the directory
+# restartTest, and run it to the end time:
+#     regression::restart <time>
+# Run the case first with regression::run. With --check-only, checks the
+# existing restartTest without running it again. Stops the test if the
+# restarted run did not finish
+regression::restart()
+{
+    local time="$1"
+
+    if [ "$regression_checkOnly" = false ]
+    then
+        if [ ! -d "$time" ]
+        then
+            echo "FAIL: no time directory $time to restart from"
+            echo "Regression test FAILED"
+            exit 1
+        fi
+
+        rm -rf restartTest
+        mkdir restartTest
+        cp -r 0 constant system "$time" restartTest/
+        (
+            cd restartTest || exit 1
+            . "$WM_PROJECT_DIR/bin/tools/RunFunctions"
+            foamDictionary system/controlDict \
+                -entry startFrom -set latestTime > /dev/null 2>&1
+            runApplication beamFoam > /dev/null 2>&1
+        )
+    fi
+
+    if [ ! -f restartTest/log.beamFoam ] \
+    || ! tail -n 5 restartTest/log.beamFoam | grep -q '^End'
+    then
+        echo "FAIL: the restarted beamFoam did not finish" \
+            "(see restartTest/log.beamFoam)"
+        tail -n 15 restartTest/log.beamFoam 2> /dev/null
+        echo "Regression test FAILED"
+        exit 1
+    fi
+}
+
+
+# Print the largest difference in a column between two postProcessing
+# tables, over the times that are in both (to 1e-9), e.g. an uninterrupted
+# run and a restarted one:
+#     regression::columnDifference <file> <otherFile> <columnName>
+regression::columnDifference()
+{
+    local file="$1" otherFile="$2" name="$3"
+
+    if [ ! -f "$file" ] || [ ! -f "$otherFile" ]
+    then
+        echo "missing"
+        return 1
+    fi
+
+    awk -v name="$name" '
+        function isNumber(s) { return s ~ /^[-+]?[0-9.]+([eE][-+]?[0-9]+)?$/ }
+        function abs(x) { return x < 0 ? -x : x }
+        FNR == 1 { col = 0 }
+        !isNumber($1) {
+            # Header line: find the column, ignoring a leading "#"
+            offset = ($1 == "#") ? 1 : 0
+            for (i = 1 + offset; i <= NF; i++)
+            {
+                if ($i == name) { col = i - offset }
+            }
+            next
+        }
+        !col { next }
+        NR == FNR {
+            value[sprintf("%.9f", $1)] = $col
+            next
+        }
+        (sprintf("%.9f", $1) in value) {
+            d = abs($col - value[sprintf("%.9f", $1)])
+            if (!found || d > result) result = d
+            found = 1
+        }
+        END { if (found) print result; else { print "missing"; exit 1 } }
+    ' "$file" "$otherFile"
 }
 
 

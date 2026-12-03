@@ -1,0 +1,9 @@
+#!/bin/sh
+cd "${0%/*}" || exit 1
+. $WM_PROJECT_DIR/bin/tools/CleanFunctions
+
+cleanCase
+rm -rf constant/polyMesh
+rm -f 0/ref* 0/pointW
+rm -rf restartTest
+rm -f bend.pdf

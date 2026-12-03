@@ -1,0 +1,92 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| beamFoam: finite volume solver for geometrically exact beams                |
+| Web:         https://github.com/solids4foam/beamFoam                        |
+| Disclaimer:  This offering is not approved or endorsed by OpenCFD Limited,  |
+|              producer and distributor of the OpenFOAM software via          |
+|              www.openfoam.com, and owner of the OPENFOAM® and OpenCFD®      |
+|              trade marks.                                                   |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      beamProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+beamModel coupledTotalLagNewtonRaphsonBeam;
+
+// Cantilever along +x, clamped at left, with a body welded to the tip.
+// Bending stiffness EI = 266.67 N m^2 (I = pi R^4/4). A constant end moment
+// M = EI pi/(2L) about z bends the rod into a quarter circle of radius
+// R = 2L/pi: the tip moves to x = y = 2L/pi and turns by pi/2.
+
+beams
+(
+    beam_0
+    {
+        crossSectionModel    circle;
+
+        circleCrossSectionModelDict
+        {
+            radius    0.05;
+        }
+
+        length       2;
+        nSegments    40;
+        E            5.4326e7;
+        G            2.0895e7;
+        rho          1;
+    }
+);
+
+"coupledTotalLagNewtonRaphsonBeamCoeffs"
+{
+    // No buoyancy
+    rhoFluid rhoFluid [1 -3 0 0 0 0 0] 0;
+
+    startPatchName    left;
+    endPatchName      right;
+
+    nCorrectors       200;
+    solutionTol       1e-10;
+    // Round-off floor of the force residual
+    absoluteTol       1e-8;
+
+    debug no;
+
+    // The body and the beam are solved in turn (the only coupling so far)
+    rigidBodyCoupling partitioned;
+
+    rigidBodyEnd
+    {
+        patch               right;
+
+        // The end face turns with the body and passes the beam's end moment
+        joint               welded;
+
+        // Centre of mass at the tip (the default): the applied moment
+        // reaches the rod only through the welded joint
+        mass                1;
+        momentOfInertia     (0.05 0.05 0.05);
+
+        // Step moment about z: M = EI pi/(2L) = 209.44 N m, a quarter
+        // circle. The moment stays along z as the body turns, so the static
+        // shape is exact. Viscous damping on the body settles the motion:
+        // about the straight rod, the damping ratio is 0.8 in the slow mode
+        // (9.9 rad/s, mostly tip translation) and 0.5 in the fast mode
+        // (105 rad/s, mostly tip rotation)
+        externalMoment      (0 0 209.4438);
+        linearDamping       14;
+        angularDamping      5;
+
+        // Iterate to convergence in each time step. beta dt^2 k/m is 1e-4
+        // in bending and 0.06 along the rod (see rigidBodyEnd.H)
+        nCouplingIterations 20;
+        couplingTolerance   1e-10;
+    }
+}
+
+// ************************************************************************* //
