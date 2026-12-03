@@ -395,7 +395,6 @@ vector coupledTotalLagNewtonRaphsonBeam::rigidBodyEndBeamMoment() const
 }
 
 
-
 void coupledTotalLagNewtonRaphsonBeam::checkRigidBodyEndPinMoment() const
 {
     const label patchI = rigidBodyEndPatchIndex_;
