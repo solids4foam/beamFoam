@@ -78,3 +78,17 @@ At t = 1.5 s:
 Restarted at t = 0.76 s and run on to 1.5 s, the run agrees with the
 uninterrupted one to the precision of the written files (1e-7 rad in the
 twist).
+
+---
+
+## Plots
+
+If `python3` has numpy and matplotlib, `./Allrun` ends by writing
+`twist.pdf`; otherwise run `plotResults.py` after the case with a Python that
+has them. It shows, against time:
+
+- the end twist, with the damped oscillator J theta'' + c theta' + kt theta =
+  M (the rod's own inertia neglected), its first peak and the static twist.
+  beamFoam follows the oscillator to 4e-4 rad;
+- the moment from the beam on the body, settling on -M;
+- the coupling iterations per time step.

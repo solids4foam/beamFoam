@@ -37,9 +37,9 @@ Description
                  one per coupling iteration with a partitioned rigidBodyEnd
 
     In a time step in which the beam is not solved, nEvolve, nNewton and
-    nBeamSolves are 0. The total Newton iterations of a run is the sum of nNewton. Give
-    the beam region when it is not the default region, e.g. in a coupled
-    run:
+    nBeamSolves are 0. The total Newton iterations of a run is the sum of
+    nNewton. Give the beam region when it is not the default region, e.g. in
+    a coupled run:
 
     \verbatim
     beamConvergenceData

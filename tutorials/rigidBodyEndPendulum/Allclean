@@ -6,3 +6,4 @@ cleanCase
 rm -rf constant/polyMesh
 rm -f 0/ref* 0/pointW
 rm -rf restartTest
+rm -f pendulum.pdf

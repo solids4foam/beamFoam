@@ -73,3 +73,20 @@ flexibility (the pin moves by 4e-5 m) account for the difference.
 
 Restarted at t = 4.5 s and run on to 9 s, the body motion agrees with the
 uninterrupted run to the precision of the written files (1e-9 rad).
+
+---
+
+## Plots
+
+If `python3` has numpy and matplotlib, `./Allrun` ends by writing
+`pendulum.pdf`; otherwise run `plotResults.py` after the case with a Python
+that has them. It shows, against time:
+
+- the swing angle, with the small-angle solution (omega0/Omega) sin(Omega t).
+  They differ by at most 2.9e-4 rad after 3 periods, from the 3.4e-4 longer
+  period;
+- the pin force on the body. Gravity, applied at t = 0, starts an undamped
+  axial vibration of the rod and body (period 7.5 ms), so the force swings
+  between 0 and -2 m g. Its running mean over 0.5 s stays within 0.6 N of
+  -m g = -98.1 N;
+- the coupling iterations per time step.

@@ -158,7 +158,6 @@ void coupledTotalLagNewtonRaphsonBeam::readRigidBodyEnd()
                 << body.patchName() << ", so that the beam end is free to "
                 << "rotate; got " << ThetaType << abort(FatalError);
         }
-
     }
 
     rigidBodyEndPatchIndex_ = patchI;
@@ -394,6 +393,8 @@ vector coupledTotalLagNewtonRaphsonBeam::rigidBodyEndBeamMoment() const
     // moment
     return -M_.boundaryField()[rigidBodyEndPatchIndex_][0];
 }
+
+
 
 void coupledTotalLagNewtonRaphsonBeam::checkRigidBodyEndPinMoment() const
 {
