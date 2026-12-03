@@ -12,6 +12,11 @@ on the static twist, which for a circular rod is exact at any twist:
 theta = M L/(G Ip)
 ```
 
+The case tests the moment passed through the welded joint, which a pin
+(`rigidBodyEndPendulum`) does not pass, with the end face turning about the
+rod axis and the end not moving. `rigidBodyEndBend` tests the welded joint at
+a large rotation with a large end displacement.
+
 The body and the beam are solved in turn (partitioned coupling), with
 coupling iterations in each time step until the body motion changes by less
 than `couplingTolerance`.
