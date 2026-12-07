@@ -75,7 +75,8 @@ ax.legend(loc="lower left")
 ax.grid(True)
 
 # Gravity, applied at t = 0, starts an undamped axial vibration of the rod
-# (period 7.5 ms, amplitude m g): show its running mean over 0.5 s too
+# and body (amplitude m g; period 7.09 ms, 7.53 ms with the trapezoidal rule
+# at this time step): show its running mean over 0.5 s too
 force = body["beamForceX"]
 nWindow = int(round(0.5/(t[1] - t[0])))
 forceMean = np.convolve(force, np.ones(nWindow)/nWindow, mode="valid")

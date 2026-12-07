@@ -24,9 +24,10 @@ Description
     Holds the body mass, inertia and state, and advances it with the
     Newmark-beta method. The joint between the beam end and the body is
     either
-        pin      the beam passes a force, and a torque through the arm from
-                 the centre of mass to the attachment point (default). The
-                 beam end must be free to rotate
+        pin      the beam applies a force to the body, and with it a torque
+                 through the arm from the centre of mass to the attachment
+                 point (default). The beam end must be free to rotate, so it
+                 applies no moment of its own
         welded   the beam end cross-section also turns with the body, and
                  the beam passes its end moment as well; needs a moment of
                  inertia and a fixedValue Theta condition on the patch
@@ -58,8 +59,13 @@ Description
     coupling is: well below 1 the iterations converge quickly, and around 1
     and above they slow down and may diverge. This is a guide, not a bound:
     other modes (axial, bending, a pin with an offset centre of mass) have
-    their own stiffness-to-inertia ratios. Reduce deltaT or use under-
-    relaxation when the coupling does not converge.
+    their own stiffness-to-inertia ratios. For translation it is
+    beta deltaT^2 k/m, with m the body mass and k the beam's stiffness at the
+    end: axial, EA/L, or bending, about 3 EI/L^3 (L the beam length). For a
+    light body on a stiff beam the axial ratio is usually the largest, and
+    can reach 100 at time steps that are fine for the beam alone. Reduce
+    deltaT, or set couplingRelaxation below 1 (e.g. 0.5), when the coupling
+    does not converge.
 
     The body state is written to <time>/uniform/rigidBodyEnd at every write
     time (of the beam region) and read back when the run restarts from that
@@ -80,7 +86,8 @@ Description
                                          // zero: no rotation
             orientation         (1 0 0 0 1 0 0 0 1); // initial, body to
                                          // global axes
-            centreOfMass        (2 0 0); // default: attachment point
+            centreOfMass        (2 0 0); // global point; default:
+                                         // attachment point
             velocity            (0 0 0); // initial
             angularVelocity     (0 0 0); // initial, global axes
             externalForce       (0 0 0); // constant applied force [N]
@@ -92,6 +99,16 @@ Description
                                          // max(step, total) motion
             couplingRelaxation  1;       // fixed under-relaxation
         }
+
+    Frames: centreOfMass, orientation, velocity, angularVelocity,
+    externalForce and externalMoment are in global axes (centreOfMass and
+    orientation at the start of the run). They do not move with the beam:
+    when the beam is placed with setInitialPositionBeam after the dictionary
+    was written, move centreOfMass with it. The attachment point is the beam end
+    as placed, and the arm from the centre of mass to it is fixed in the body.
+    A warning is printed when the arm is longer than both the beam and twice
+    the body's radius of gyration, which usually means that centreOfMass was
+    not moved with the beam.
 
     Gravity acts on the body through the beam model's g, at the centre of
     mass.
@@ -400,13 +417,15 @@ public:
             //  W there. At the start of a run the current position is the
             //  attachment point, and the accelerations follow from the loads
             //  including the current force and moment from the beam on the
-            //  body; on a restart both come from the saved state
+            //  body; on a restart both come from the saved state. beamLength
+            //  is only used to warn about an implausible arm
             void attach
             (
                 const point& endPoint,
                 const vector& endW,
                 const vector& beamForce,
-                const vector& beamMoment
+                const vector& beamMoment,
+                const scalar beamLength
             );
 
 

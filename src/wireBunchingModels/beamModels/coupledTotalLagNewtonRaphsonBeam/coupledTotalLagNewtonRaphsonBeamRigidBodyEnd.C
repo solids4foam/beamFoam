@@ -169,14 +169,16 @@ void coupledTotalLagNewtonRaphsonBeam::readRigidBodyEnd()
 
     // The end position without W includes the reference displacement refWf
     // (e.g. the placement from setInitialPositionBeam). The beam force and
-    // moment on the body are minus those on the end face
+    // moment on the body are minus those on the end face. The length of the
+    // beam mesh is only used to warn about an implausible arm
     rigidBodyEndPtr_().attach
     (
         mesh().Cf().boundaryField()[patchI][0]
       + refWf_.boundaryField()[patchI][0],
         W_.boundaryField()[patchI][0],
         -Q_.boundaryField()[patchI][0],
-        rigidBodyEndBeamMoment()
+        rigidBodyEndBeamMoment(),
+        gSum(L().primitiveField())
     );
 
     Info<< "rigidBodyCoupling " << coupling << endl;

@@ -339,7 +339,8 @@ void Foam::rigidBodyEnd::attach
     const point& endPoint,
     const vector& endW,
     const vector& beamForce,
-    const vector& beamMoment
+    const vector& beamMoment,
+    const scalar beamLength
 )
 {
     // At the start of a run the body is at zero displacement, so the current
@@ -368,6 +369,23 @@ void Foam::rigidBodyEnd::attach
             << " is away from the attachment point " << attachmentPoint
             << ": give a momentOfInertia so the body can rotate"
             << abort(FatalError);
+    }
+
+    // centreOfMass is a fixed global point, while the attachment point is
+    // the beam end as placed (e.g. by setInitialPositionBeam). An arm longer
+    // than the beam and than twice the radius of gyration (which puts the
+    // centre of mass outside an ordinary body) usually means that
+    // centreOfMass was not moved with the beam
+    if (mag(arm0_) > max(beamLength, 2*radiusOfGyration()))
+    {
+        WarningInFunction
+            << "rigidBodyEnd arm " << arm0_ << " from the centre of mass "
+            << centreOfMass_ << " to the attachment point " << attachmentPoint
+            << " is longer than the beam (" << beamLength << ") and than "
+            << "twice the radius of gyration (" << radiusOfGyration() << ")"
+            << nl << "    centreOfMass is in global axes and does not move "
+            << "with the beam: check it, e.g. after setInitialPositionBeam"
+            << endl;
     }
 
     // The old-time state is the current state, so that the first time step

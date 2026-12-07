@@ -86,7 +86,10 @@ that has them. It shows, against time:
   They differ by at most 2.9e-4 rad after 3 periods, from the 3.4e-4 longer
   period;
 - the pin force on the body. Gravity, applied at t = 0, starts an undamped
-  axial vibration of the rod and body (period 7.5 ms), so the force swings
-  between 0 and -2 m g. Its running mean over 0.5 s stays within 0.6 N of
-  -m g = -98.1 N;
+  axial vibration of the rod and body, so the force swings between 0 and
+  -2 m g. Its running mean over 0.5 s stays within 0.6 N of -m g = -98.1 N.
+  The vibration's physical period is 7.09 ms (k = EA/L = 7.854e6 N/m,
+  m = 10 kg). The time step resolves it with only about 7 steps per period,
+  and the trapezoidal rule lengthens it to 7.53 ms; the body motion and the
+  mean pin force are not affected;
 - the coupling iterations per time step.
