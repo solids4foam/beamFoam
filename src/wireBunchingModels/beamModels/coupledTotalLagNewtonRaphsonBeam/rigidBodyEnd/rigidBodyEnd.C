@@ -381,8 +381,9 @@ void Foam::rigidBodyEnd::attach
         WarningInFunction
             << "rigidBodyEnd arm " << arm0_ << " from the centre of mass "
             << centreOfMass_ << " to the attachment point " << attachmentPoint
-            << " is longer than the beam (" << beamLength << ") and than "
-            << "twice the radius of gyration (" << radiusOfGyration() << ")"
+            << " (length " << mag(arm0_) << ") is longer than the beam ("
+            << beamLength << ") and than twice the radius of gyration ("
+            << 2*radiusOfGyration() << ")"
             << nl << "    centreOfMass is in global axes and does not move "
             << "with the beam: check it, e.g. after setInitialPositionBeam"
             << endl;

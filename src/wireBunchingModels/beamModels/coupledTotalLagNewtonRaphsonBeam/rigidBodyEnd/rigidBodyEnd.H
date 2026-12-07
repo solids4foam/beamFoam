@@ -417,8 +417,9 @@ public:
             //  W there. At the start of a run the current position is the
             //  attachment point, and the accelerations follow from the loads
             //  including the current force and moment from the beam on the
-            //  body; on a restart both come from the saved state. beamLength
-            //  is only used to warn about an implausible arm
+            //  body; on a restart both come from the saved state. beamLength,
+            //  the length of the beam the body is attached to, is only used
+            //  to warn about an implausible arm
             void attach
             (
                 const point& endPoint,

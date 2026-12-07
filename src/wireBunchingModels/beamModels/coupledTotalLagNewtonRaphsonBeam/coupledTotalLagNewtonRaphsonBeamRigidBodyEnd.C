@@ -167,10 +167,29 @@ void coupledTotalLagNewtonRaphsonBeam::readRigidBodyEnd()
         checkRigidBodyEndPinMoment();
     }
 
+    // Length of the beam the body is attached to (the cell zone of the cell
+    // next to the end face; the whole mesh if that cell is in no zone), only
+    // used to warn about an implausible arm
+    const scalarField& Lcells = L().primitiveField();
+    const label endCell = mesh().boundaryMesh()[patchI].faceCells()[0];
+    const label beamZone = mesh().cellZones().whichZone(endCell);
+    scalar beamLength = 0;
+
+    if (beamZone >= 0)
+    {
+        for (const label cellI : mesh().cellZones()[beamZone])
+        {
+            beamLength += Lcells[cellI];
+        }
+    }
+    else
+    {
+        beamLength = sum(Lcells);
+    }
+
     // The end position without W includes the reference displacement refWf
     // (e.g. the placement from setInitialPositionBeam). The beam force and
-    // moment on the body are minus those on the end face. The length of the
-    // beam mesh is only used to warn about an implausible arm
+    // moment on the body are minus those on the end face
     rigidBodyEndPtr_().attach
     (
         mesh().Cf().boundaryField()[patchI][0]
@@ -178,7 +197,7 @@ void coupledTotalLagNewtonRaphsonBeam::readRigidBodyEnd()
         W_.boundaryField()[patchI][0],
         -Q_.boundaryField()[patchI][0],
         rigidBodyEndBeamMoment(),
-        gSum(L().primitiveField())
+        beamLength
     );
 
     Info<< "rigidBodyCoupling " << coupling << endl;
