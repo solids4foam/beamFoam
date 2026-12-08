@@ -48,6 +48,7 @@ SourceFiles
 #include "fvCFD.H"
 #include "beamMomentumContribution.H"
 #include "rigidBodyEnd.H"
+#include "rigidBodyMonolithicCoupling.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -224,6 +225,15 @@ class coupledTotalLagNewtonRaphsonBeam
         tensor weldLambda0_;
         label weldTimeIndex_;
 
+        //- True when rigidBodyEnd is solved in the beam's Newton system
+        //  (rigidBodyCoupling monolithic)
+        bool rigidBodyEndMonolithic_;
+
+        //- Monolithic rigidBodyEnd: displacement and step rotation vector of
+        //  the body at the current Newton iterate
+        vector rigidBodyEndX_;
+        vector rigidBodyEndTheta_;
+
         //- Run-time selectable beam momentum contributions
         PtrList<beamMomentumContribution> momentumContribPtr_;
 
@@ -360,6 +370,29 @@ class coupledTotalLagNewtonRaphsonBeam
         //  attached and after every beam solve, so a moment from a
         //  momentSeries is caught when it is applied
         void checkRigidBodyEndPinMoment() const;
+
+        //- Evolve the beam and rigidBodyEnd in one Newton solve
+        // - Function call in 'coupledTotalLagNewtonRaphsonBeamRigidBodyEnd.C'
+        scalar evolveMonolithicRigidBodyEnd();
+
+        //- True when rigidBodyEnd is solved in the beam's Newton system
+        bool rigidBodyEndMonolithic() const
+        {
+            return rigidBodyEndPtr_ && rigidBodyEndMonolithic_;
+        }
+
+        //- Monolithic rigidBodyEnd: set the body's Newton iterate, and the
+        //  attachment W (and, for a welded joint, the end-face rotation)
+        //  that follow from it, with a zero boundary increment of W
+        void setRigidBodyEndIterate(const vector& x, const vector& theta);
+
+        //- Monolithic rigidBodyEnd: coupling blocks at the current iterate.
+        //  Needs the equation coefficients of the current iterate
+        rigidBodyMonolithicCoupling rigidBodyEndMonolithicCoupling();
+
+        //- Monolithic rigidBodyEnd: print the finite-difference check of
+        //  the coupling blocks (jacobianCheck), leaving the state unchanged
+        void checkRigidBodyEndJacobian();
 
         // //- Apply conical pulleys contact force
         // void applyToroidalPulleysContact(fvBlockMatrix<vector6>& eqn);

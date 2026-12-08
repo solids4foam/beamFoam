@@ -624,6 +624,9 @@ coupledTotalLagNewtonRaphsonBeam::coupledTotalLagNewtonRaphsonBeam
     rigidBodyEndPatchIndex_(-1),
     weldLambda0_(tensor::I),
     weldTimeIndex_(-1),
+    rigidBodyEndMonolithic_(false),
+    rigidBodyEndX_(vector::zero),
+    rigidBodyEndTheta_(vector::zero),
     // Pointer to add beamMomentumContributions
     momentumContribPtr_(0),
     totalContactTime_(0),

@@ -43,6 +43,7 @@ SourceFiles
 #include "Switch.H"
 #include <Eigen/Sparse>
 #include "scalarMatrices.H"
+#include "rigidBodyMonolithicCoupling.H"
 
 
 
@@ -74,7 +75,29 @@ class BlockEigenSolverOF
         //- Const-reference to neighbour list
         const labelList& nei_;
 
+        //- Rigid body solved in the same system, if active
+        rigidBodyMonolithicCoupling monolithicCoupling_;
+
+        //- Body translation increment from the last solve
+        vector bodyTranslationIncrement_;
+
+        //- Body rotation increment from the last solve
+        vector bodyRotationIncrement_;
+
     // Private Member Functions
+
+        //- Number of 6x6 block rows: the beam cells, plus one for a rigid
+        //  body solved in the same system
+        label nBlocks() const
+        {
+            return d_.size() + (monolithicCoupling_.active ? 1 : 0);
+        }
+
+        //- Add the rigid body's coefficients to the triplets of the system
+        void addMonolithicCouplingCoefficients
+        (
+            std::vector<Eigen::Triplet<scalar>>& coefficients
+        ) const;
 
         //- Disallow default bitwise copy construct
         BlockEigenSolverOF(const BlockEigenSolverOF&);
@@ -119,6 +142,31 @@ public:
         {}
 
     // Member Functions
+
+        //- Add a rigid body to the system: six extra rows and columns for
+        //  its translation and rotation increments (see
+        //  rigidBodyMonolithicCoupling.H)
+        void setMonolithicCoupling
+        (
+            const rigidBodyMonolithicCoupling& coupling
+        )
+        {
+            monolithicCoupling_ = coupling;
+        }
+
+        //- Body translation increment from the last solve (zero without a
+        //  body)
+        const vector& bodyTranslationIncrement() const
+        {
+            return bodyTranslationIncrement_;
+        }
+
+        //- Body rotation increment from the last solve (zero without a
+        //  body)
+        const vector& bodyRotationIncrement() const
+        {
+            return bodyRotationIncrement_;
+        }
 
         //- Solve the matrix with this source and solution vector and return the
         //  initial residual magnitude

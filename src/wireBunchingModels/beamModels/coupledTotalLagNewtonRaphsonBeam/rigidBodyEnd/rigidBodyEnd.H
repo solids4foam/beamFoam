@@ -43,16 +43,30 @@ Description
     with beamMoment = 0 for a pin.
     Without a moment of inertia the body is a point mass at the attachment.
 
-    The body and the beam are solved in turn (partitioned coupling): each
-    coupling iteration moves the body with the beam force and moment of the
-    previous beam solve, and solves the beam with the end set by the body.
-    A time step stops iterating when the body motion changes by less than
-    couplingTolerance, relative to the larger of its motion in the step and
-    its total motion, or after nCouplingIterations beam solves. A time step
-    that reaches the limit gives a warning and is counted in the history
-    file.
+    The coupling is set by rigidBodyCoupling in the beam model coefficients:
 
-    Stability: with a single coupling iteration (staggered coupling) the body
+        partitioned  (default) the body and the beam are solved in turn: each
+                     coupling iteration moves the body with the beam force
+                     and moment of the previous beam solve, and solves the
+                     beam with the end set by the body. A time step stops
+                     iterating when the body motion changes by less than
+                     couplingTolerance, relative to the larger of its motion
+                     in the step and its total motion, or after
+                     nCouplingIterations beam solves. A time step that
+                     reaches the limit gives a warning and is counted in the
+                     history file.
+        monolithic   the body's translation and rotation increments are
+                     solved in the same Newton system as the beam, with one
+                     beam solve per time step. The body's force and moment
+                     balances, and their dependence on the beam cell next to
+                     the attachment face, are linearised exactly, so the
+                     Newton iterations converge as for the beam alone. The
+                     coupling controls (nCouplingIterations,
+                     couplingTolerance, couplingRelaxation) are not used, and
+                     the stability limit below does not apply.
+
+    Stability of the partitioned coupling: with a single coupling iteration
+    (staggered coupling) the body
     only sees the beam force of the previous solve. For a welded body twisted
     by the beam, beta deltaT^2 kt/J (kt the torsional stiffness of the beam
     at the end, J the body's moment of inertia) indicates how hard the
@@ -98,7 +112,19 @@ Description
             couplingTolerance   1e-8;    // change relative to
                                          // max(step, total) motion
             couplingRelaxation  1;       // fixed under-relaxation
+            jacobianCheck       0;       // monolithic: finite-difference
+                                         // check of the coupling blocks in
+                                         // the first N time steps
         }
+
+    jacobianCheck prints, in the first two Newton iterations of the first
+    jacobianCheck time steps, the relative difference between each column of
+    the assembled coupling blocks and its central finite difference: the
+    body translation and rotation columns, and the columns of the
+    displacement and rotation of the beam cell next to the attachment face.
+    It leaves the solution unchanged, and is for testing only. The time steps
+    are counted from the start time of the case, so a restarted run checks
+    none after the first jacobianCheck time steps.
 
     Frames: centreOfMass, orientation, velocity, angularVelocity,
     externalForce and externalMoment are in global axes (centreOfMass and
@@ -192,6 +218,9 @@ class rigidBodyEnd
         scalar couplingTolerance_;
         scalar couplingRelaxation_;
 
+        //- Monolithic coupling: number of time steps with a Jacobian check
+        label nJacobianChecks_;
+
         //- Body state, written at write times and read on restart
         IOdictionary state_;
 
@@ -283,6 +312,13 @@ class rigidBodyEnd
         vector angularPredictor() const;
         vector angularAcceleration(const vector& theta) const;
         vector angularVelocity(const vector& theta) const;
+
+        //- Newmark velocity at the new time for a displacement
+        vector velocityAt(const vector& x) const;
+
+        //- m/(beta deltaT^2): inertia force per unit displacement beyond the
+        //  predictor
+        scalar inertiaCoefficient() const;
 
         //- Moment of inertia in global axes at a step rotation
         tensor inertia(const vector& theta) const;
@@ -409,6 +445,20 @@ public:
                 return couplingRelaxation_;
             }
 
+            //- Monolithic coupling: number of time steps with a Jacobian
+            //  check
+            label nJacobianChecks() const
+            {
+                return nJacobianChecks_;
+            }
+
+            //- Rotation vector of the current time step, as last accepted
+            //  (zero at the start of a time step)
+            const vector& stepRotationVector() const
+            {
+                return theta_;
+            }
+
 
         // Set-up
 
@@ -466,6 +516,36 @@ public:
             //- Rotation of the body over the time step, for a step rotation
             //  vector
             tensor stepRotation(const vector& theta) const;
+
+            //- Force balance residual (monolithic coupling):
+            //      m a + c v - externalForce - m g - beamForce
+            //  with a and v the Newmark acceleration and velocity for x
+            vector translationalResidual
+            (
+                const vector& x,
+                const vector& beamForce
+            ) const;
+
+            //- Derivative of the force balance residual with respect to x,
+            //  for a fixed beam force (inertia and damping)
+            scalar translationalJacobian() const;
+
+            //- Moment balance residual about the centre of mass (monolithic
+            //  coupling):
+            //      J alpha + omega x (J omega) + cr omega - externalMoment
+            //    - arm x beamForce - beamMoment
+            //  Zero when rotation is not modelled
+            vector rotationalResidual
+            (
+                const vector& theta,
+                const vector& beamForce,
+                const vector& beamMoment
+            ) const;
+
+            //- Derivative of the inertia, gyroscopic and damping terms of
+            //  the moment balance residual with respect to theta. Zero when
+            //  rotation is not modelled
+            tensor rotationalInertiaJacobian(const vector& theta) const;
 
             //- Accept a displacement, step rotation and the beam force and
             //  moment they produced: accelerations and velocities follow
