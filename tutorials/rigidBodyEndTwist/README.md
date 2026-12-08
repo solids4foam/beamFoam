@@ -19,7 +19,9 @@ a large rotation with a large end displacement.
 
 The body and the beam are solved in turn (partitioned coupling), with
 coupling iterations in each time step until the body motion changes by less
-than `couplingTolerance`.
+than `couplingTolerance`. `rigidBodyEndTwistStiff` twists the same rod with
+a much lighter body, where the partitioned coupling fails and the monolithic
+coupling is used.
 
 ```sh
 ./Allrun
