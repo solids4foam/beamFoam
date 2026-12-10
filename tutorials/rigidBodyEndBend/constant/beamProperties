@@ -57,7 +57,7 @@ beams
 
     debug no;
 
-    // The body and the beam are solved in turn (the only coupling so far)
+    // The body and the beam are solved in turn (partitioned coupling)
     rigidBodyCoupling partitioned;
 
     rigidBodyEnd

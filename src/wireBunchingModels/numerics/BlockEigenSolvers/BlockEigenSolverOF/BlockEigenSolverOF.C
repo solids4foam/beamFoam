@@ -48,6 +48,66 @@ namespace Foam
     // );
 }
 
+// * * * * * * * * * * * Private Member Functions  * * * * * * * * * * * * //
+
+void Foam::BlockEigenSolverOF::addMonolithicCouplingCoefficients
+(
+    std::vector<Eigen::Triplet<scalar>>& coefficients
+) const
+{
+    const rigidBodyMonolithicCoupling& c = monolithicCoupling_;
+
+    // First row of the body block and of the attachment cell's block
+    const label bodyRow = 6*d_.size();
+    const label cellRow = 6*c.attachmentCell;
+
+    // Add the 3x3 block T at rows row..row+2, columns col..col+2
+    auto addBlock = [&coefficients](label row, label col, const tensor& T)
+    {
+        for (direction i = 0; i < 3; ++i)
+        {
+            for (direction j = 0; j < 3; ++j)
+            {
+                coefficients.push_back
+                (
+                    Eigen::Triplet<scalar>(row + i, col + j, T(i, j))
+                );
+            }
+        }
+    };
+
+    // Body translation columns of the attachment cell's force and moment
+    // rows
+    addBlock(cellRow, bodyRow, c.beamWRowCoeff);
+    addBlock(cellRow + 3, bodyRow, c.beamThetaRowCoeff);
+
+    // Body force rows
+    addBlock(bodyRow, bodyRow, c.bodyCoeff);
+    addBlock(bodyRow, cellRow, c.bodyWCoeff);
+    addBlock(bodyRow, cellRow + 3, c.bodyThetaCoeff);
+
+    if (!c.rotationActive)
+    {
+        // The body rotation rows are identity, with a zero right-hand side
+        addBlock(bodyRow + 3, bodyRow + 3, tensor::I);
+
+        return;
+    }
+
+    // Body rotation columns of the attachment cell's force and moment rows,
+    // and of the body force rows
+    addBlock(cellRow, bodyRow + 3, c.beamWRowRotCoeff);
+    addBlock(cellRow + 3, bodyRow + 3, c.beamThetaRowRotCoeff);
+    addBlock(bodyRow, bodyRow + 3, c.bodyTransRotCoeff);
+
+    // Body moment rows
+    addBlock(bodyRow + 3, bodyRow, c.bodyRotTransCoeff);
+    addBlock(bodyRow + 3, bodyRow + 3, c.bodyRotCoeff);
+    addBlock(bodyRow + 3, cellRow, c.bodyRotWCoeff);
+    addBlock(bodyRow + 3, cellRow + 3, c.bodyRotThetaCoeff);
+}
+
+
 // * * * * * * * * * * * Protected Data Functions * * * * * * * * * * * * * //
 
 void Foam::BlockEigenSolverOF::convertFoamMatrixToEigenMatrix
@@ -67,7 +127,9 @@ void Foam::BlockEigenSolverOF::convertFoamMatrixToEigenMatrix
     //         << endl;
     // }
 
-    const label nRows = 6*d.size();
+    // A rigid body solved in the same system adds one 6x6 block row and
+    // column after the beam cells
+    const label nRows = 6*nBlocks();
 
     // Block CSR matrix storage
 
@@ -106,6 +168,13 @@ void Foam::BlockEigenSolverOF::convertFoamMatrixToEigenMatrix
         }
 
         globalRowI += 6;
+    }
+
+    // Rigid body: the attachment cell's rows have body columns, and the body
+    // rows have body and attachment cell columns
+    if (monolithicCoupling_.active)
+    {
+        addMonolithicCouplingCoefficients(coefficients);
     }
 //-----------------------------------------------------------------------------
 //                  off-diagonal
@@ -183,7 +252,10 @@ Foam::BlockEigenSolverOF::BlockEigenSolverOF
     l_(l),
     u_(u),
     own_(own),
-    nei_(nei)
+    nei_(nei),
+    monolithicCoupling_(),
+    bodyTranslationIncrement_(vector::zero),
+    bodyRotationIncrement_(vector::zero)
 {}
 
 // ************************************************************************* //
@@ -234,6 +306,21 @@ Foam::scalar Foam::BlockEigenSolverOF::solve
         b(index++) = foamB[cellI](5,0);
     }
 
+    // Rigid body rows: minus the body force and moment residuals
+    const label bodyRow = 6*d_.size();
+
+    if (monolithicCoupling_.active)
+    {
+        for (direction i = 0; i < 3; ++i)
+        {
+            b(bodyRow + i) = monolithicCoupling_.bodySource[i];
+            b(bodyRow + 3 + i) =
+                monolithicCoupling_.rotationActive
+              ? monolithicCoupling_.bodyRotSource[i]
+              : 0;
+        }
+    }
+
     // Copy solution vector into Eigen vector
     Eigen::Matrix<scalar, Eigen::Dynamic, 1> x(nRows);
     index = 0;
@@ -245,6 +332,12 @@ Foam::scalar Foam::BlockEigenSolverOF::solve
         x(index++) = foamX[cellI](3,0);
         x(index++) = foamX[cellI](4,0);
         x(index++) = foamX[cellI](5,0);
+    }
+
+    // The body increments start from zero
+    for (label i = bodyRow; i < nRows; ++i)
+    {
+        x(i) = 0;
     }
 
     // Calculate initial residual
@@ -276,7 +369,17 @@ Foam::scalar Foam::BlockEigenSolverOF::solve
         //initialResidual = cmptDivide(gSum(cmptMag(blockR)), norm);
         // initialResidual = sqrt(gSum(magSqr(blockR)));
         // Note: use sum instead of gSum
-        initialResidual = sqrt(sum(magSqr(blockR)));
+        scalar residualSqr = sum(magSqr(blockR));
+
+        // Rigid body rows. Serial only, like the body block itself: the
+        // body rows are local and not reduced over processors. rigidBodyEnd
+        // stops parallel runs with a FatalError until stage 4c of #74
+        for (label i = bodyRow; i < nRows; ++i)
+        {
+            residualSqr += sqr(b(i) - Ax(i));
+        }
+
+        initialResidual = sqrt(residualSqr);
     }
 
 
@@ -376,6 +479,23 @@ Foam::scalar Foam::BlockEigenSolverOF::solve
         foamX[cellI](3,0) = x(index++);
         foamX[cellI](4,0) = x(index++);
         foamX[cellI](5,0) = x(index++);
+    }
+
+    // Rigid body translation and rotation increments
+    bodyTranslationIncrement_ = vector::zero;
+    bodyRotationIncrement_ = vector::zero;
+
+    if (monolithicCoupling_.active)
+    {
+        for (direction i = 0; i < 3; ++i)
+        {
+            bodyTranslationIncrement_[i] = x(bodyRow + i);
+
+            if (monolithicCoupling_.rotationActive)
+            {
+                bodyRotationIncrement_[i] = x(bodyRow + 3 + i);
+            }
+        }
     }
 
     //

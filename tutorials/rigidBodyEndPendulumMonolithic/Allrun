@@ -1,0 +1,14 @@
+#!/bin/sh
+cd "${0%/*}" || exit 1
+. $WM_PROJECT_DIR/bin/tools/RunFunctions
+
+runApplication createBeamMesh
+runApplication beamFoam
+
+# Optional plots, if python3 has numpy and matplotlib
+if python3 -c "import numpy, matplotlib" > /dev/null 2>&1
+then
+    python3 plotResults.py
+else
+    echo "Skipping the plots: python3 with numpy and matplotlib not found"
+fi

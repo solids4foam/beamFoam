@@ -37,7 +37,9 @@ same change.
 ## Linear algebra
 
 - `BlockEigenSolvers/BlockEigenSolverOF/`: solves the 6x6 block-coupled
-  Newton system of the beam with Eigen.
+  Newton system of the beam with Eigen. `rigidBodyMonolithicCoupling` holds
+  the extra block row and column of a rigid body solved in the same system
+  (`setMonolithicCoupling`).
 - `denseMatrixHelperFunctions/`: `magSqr(...)` of a field of
   `scalarRectangularMatrix`.
 - `FieldSumOp/`: element-wise sum of two fields, for use as the operator in

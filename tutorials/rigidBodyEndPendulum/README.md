@@ -14,7 +14,9 @@ T = 2 pi sqrt((J + m d^2)/(m g d))
 
 with d the distance from the pin to the centre of mass. The case checks the
 lever-arm terms of the coupling (offset centre of mass), gravity on the body,
-and the pin joint.
+and the pin joint. The body and the beam are solved in turn (partitioned
+coupling); `rigidBodyEndPendulumMonolithic` is the same case with monolithic
+coupling.
 
 ```sh
 ./Allrun

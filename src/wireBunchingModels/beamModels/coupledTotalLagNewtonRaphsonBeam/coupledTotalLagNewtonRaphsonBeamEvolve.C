@@ -52,6 +52,11 @@ scalar coupledTotalLagNewtonRaphsonBeam::evolve()
     // beam is solved several times in one call (evolveBeam())
     beamModel::evolve();
 
+    if (rigidBodyEndMonolithic())
+    {
+        return evolveMonolithicRigidBodyEnd();
+    }
+
     if (rigidBodyEndPtr_)
     {
         return evolvePartitionedRigidBodyEnd();
@@ -203,6 +208,24 @@ scalar coupledTotalLagNewtonRaphsonBeam::evolveBeam()
                   + runTime().deltaT()
                   *((1 - gammaN_)*dotOmega_.oldTime() + gammaN_*dotOmega_);
                 // }
+            }
+
+            // Monolithic rigidBodyEnd: the attachment W is set from the
+            // body's current iterate, with a zero boundary increment, so
+            // that the body increment is carried by the body columns
+            if (rigidBodyEndMonolithic())
+            {
+                if
+                (
+                    runTime().timeIndex()
+                 <= rigidBodyEndPtr_().nJacobianChecks()
+                 && iOuterCorr() < 2
+                )
+                {
+                    checkRigidBodyEndJacobian();
+                }
+
+                setRigidBodyEndIterate(rigidBodyEndX_, rigidBodyEndTheta_);
             }
 
             // The boundary conditions and the equation coefficients are
@@ -618,6 +641,14 @@ scalar coupledTotalLagNewtonRaphsonBeam::evolveBeam()
             // Create Eigen linear solver
             BlockEigenSolverOF eigenSolver(d, l, u, own, nei);
 
+            if (rigidBodyEndMonolithic())
+            {
+                eigenSolver.setMonolithicCoupling
+                (
+                    rigidBodyEndMonolithicCoupling()
+                );
+            }
+
             // Create solution vector
             Field<scalarRectangularMatrix> solVec
             (
@@ -652,19 +683,68 @@ scalar coupledTotalLagNewtonRaphsonBeam::evolveBeam()
             DW_.correctBoundaryConditions();
             DTheta_.correctBoundaryConditions();
 
+            // Monolithic rigidBodyEnd: update the body iterate with its
+            // increments. The attachment W, and for a welded joint the end
+            // face, follow the updated body exactly.
+            // setRigidBodyEndIterate() relies on this: it calls
+            // W_.storePrevIter() to make the boundary increment of the
+            // attachment W zero, which holds only while W_ is otherwise
+            // unchanged since its last storePrevIter(). Any change to W_
+            // between here and the next setRigidBodyEndIterate() must keep
+            // the attachment W equal to rigidBodyEndAttachmentW()
+            scalar rigidBodyEndIncrementSqr = 0;
+
+            if (rigidBodyEndMonolithic())
+            {
+                const vector& dx = eigenSolver.bodyTranslationIncrement();
+                const vector& dTheta = eigenSolver.bodyRotationIncrement();
+
+                rigidBodyEndIncrementSqr = magSqr(dx) + magSqr(dTheta);
+
+                rigidBodyEndX_ += dx;
+                rigidBodyEndTheta_ += dTheta;
+
+                const label patchI = rigidBodyEndPatchIndex_;
+                const vector Wb =
+                    rigidBodyEndAttachmentW(rigidBodyEndX_, rigidBodyEndTheta_);
+
+                DW_.boundaryFieldRef()[patchI][0] =
+                    Wb - W_.boundaryField()[patchI][0];
+                W_.boundaryFieldRef()[patchI][0] = Wb;
+
+                if (rigidBodyEndPtr_().welded())
+                {
+                    const vector increment =
+                        weldRotationIncrement
+                        (
+                            rigidBodyEndPtr_().stepRotation(rigidBodyEndTheta_)
+                        );
+
+                    setWeldRotationIncrement(increment);
+                    DTheta_.boundaryFieldRef()[patchI][0] = increment;
+                }
+            }
+
             // Update all the solution and output variables for
             // the current (Newton) iteration loop
             updateSolutionVariables();
 
             // Calculating norm of primary correction variables DW_ & DTheta_
-            deltaXNorm = sqrt(sum(magSqr(solVec)));
+            deltaXNorm = sqrt(sum(magSqr(solVec)) + rigidBodyEndIncrementSqr);
 
-            // Calculating the norm of W_ and Theta_
+            // Calculating the norm of W_ and Theta_, and of the body state
+            // with monolithic coupling, so that deltaXNorm and XNorm count
+            // the same unknowns
             XNorm =
                 sqrt
                 (
                     sum(magSqr(W_.primitiveFieldRef()))
                   + sum(magSqr(Theta_.primitiveFieldRef()))
+                  + (
+                        rigidBodyEndMonolithic()
+                      ? magSqr(rigidBodyEndX_) + magSqr(rigidBodyEndTheta_)
+                      : 0
+                    )
                 );
             reduce(deltaXNorm, sumOp<scalar>());
             reduce(XNorm, sumOp<scalar>());

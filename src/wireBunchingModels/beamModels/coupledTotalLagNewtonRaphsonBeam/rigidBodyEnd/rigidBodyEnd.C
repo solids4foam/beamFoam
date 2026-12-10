@@ -19,6 +19,7 @@ License
 
 #include "rigidBodyEnd.H"
 #include "pseudoVector.H"
+#include "spinTensor.H"
 #include "Pstream.H"
 #include "OSspecific.H"
 #include "polyMesh.H"
@@ -143,6 +144,21 @@ Foam::vector Foam::rigidBodyEnd::angularVelocity(const vector& theta) const
 }
 
 
+Foam::vector Foam::rigidBodyEnd::velocityAt(const vector& x) const
+{
+    const scalar deltaT = runTime_.deltaTValue();
+    const vector a = (x - predictor())/(beta_*sqr(deltaT));
+
+    return v0_ + deltaT*((1 - gamma_)*a0_ + gamma_*a);
+}
+
+
+Foam::scalar Foam::rigidBodyEnd::inertiaCoefficient() const
+{
+    return mass_/(beta_*sqr(runTime_.deltaTValue()));
+}
+
+
 Foam::tensor Foam::rigidBodyEnd::inertia(const vector& theta) const
 {
     const tensor R = orientation(theta);
@@ -204,6 +220,7 @@ Foam::rigidBodyEnd::rigidBodyEnd
     ),
     couplingTolerance_(dict.getOrDefault<scalar>("couplingTolerance", 1e-8)),
     couplingRelaxation_(dict.getOrDefault<scalar>("couplingRelaxation", 1)),
+    nJacobianChecks_(dict.getOrDefault<label>("jacobianCheck", 0)),
     state_
     (
         IOobject
@@ -283,6 +300,12 @@ Foam::rigidBodyEnd::rigidBodyEnd
         FatalIOErrorInFunction(dict)
             << "nCouplingIterations must be at least 1"
             << exit(FatalIOError);
+    }
+
+    if (nJacobianChecks_ < 0)
+    {
+        FatalIOErrorInFunction(dict)
+            << "jacobianCheck must not be negative" << exit(FatalIOError);
     }
 
     if (rotation_ && cmptMin(momentOfInertia_) <= SMALL)
@@ -540,6 +563,90 @@ Foam::vector Foam::rigidBodyEnd::attachmentDisplacement
 Foam::tensor Foam::rigidBodyEnd::stepRotation(const vector& theta) const
 {
     return rotationMatrix(theta);
+}
+
+
+Foam::vector Foam::rigidBodyEnd::translationalResidual
+(
+    const vector& x,
+    const vector& beamForce
+) const
+{
+    return
+        inertiaCoefficient()*(x - predictor())
+      + linearDamping_*velocityAt(x)
+      - totalForce(beamForce);
+}
+
+
+Foam::scalar Foam::rigidBodyEnd::translationalJacobian() const
+{
+    return
+        inertiaCoefficient()
+      + linearDamping_*gamma_/(beta_*runTime_.deltaTValue());
+}
+
+
+Foam::vector Foam::rigidBodyEnd::rotationalResidual
+(
+    const vector& theta,
+    const vector& beamForce,
+    const vector& beamMoment
+) const
+{
+    if (!rotation_)
+    {
+        return vector::zero;
+    }
+
+    const tensor J = inertia(theta);
+    const vector omega = angularVelocity(theta);
+
+    return
+        (J & angularAcceleration(theta))
+      + (omega ^ (J & omega))
+      + angularDamping_*omega
+      - externalMoment_
+      - (arm(theta) ^ beamForce)
+      - beamMoment;
+}
+
+
+Foam::tensor Foam::rigidBodyEnd::rotationalInertiaJacobian
+(
+    const vector& theta
+) const
+{
+    if (!rotation_)
+    {
+        return tensor::zero;
+    }
+
+    const scalar deltaT = runTime_.deltaTValue();
+    const tensor J = inertia(theta);
+    const vector omega = angularVelocity(theta);
+    const vector alpha = angularAcceleration(theta);
+
+    // A change dtheta changes alpha by dtheta/(beta deltaT^2) and omega by
+    // gamma/(beta deltaT) dtheta, and turns J with the body by the spatial
+    // rotation vector phi = rotationTangentOperator(theta) & dtheta. J then
+    // changes by dJ = spin(phi) J - J spin(phi), so that for any vector v
+    // dJ & v = (J spin(v) - spin(J v)) & phi
+    const tensor dJalpha = -spinTensor(J & alpha) + (J & spinTensor(alpha));
+    const tensor dJomega = -spinTensor(J & omega) + (J & spinTensor(omega));
+
+    return
+        J/(beta_*sqr(deltaT))
+      + (
+            (dJalpha + (spinTensor(omega) & dJomega))
+          & rotationTangentOperator(theta)
+        )
+      + gamma_/(beta_*deltaT)
+       *(
+            (spinTensor(omega) & J)
+          - spinTensor(J & omega)
+          + angularDamping_*tensor::I
+        );
 }
 
 
