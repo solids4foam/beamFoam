@@ -79,8 +79,9 @@ body.
   and the swing angle by 1e-9 rad over the 9 s. The pin force differs by up
   to 0.025 N of 196 N, in the rod's undamped axial vibration (see
   `rigidBodyEndPendulum`).
-- Work: 27000 Newton iterations (3 per time step), against 210296 Newton
-  iterations in 87139 beam solves for the partitioned coupling.
+- Work: 26993 Newton iterations (3 per time step, 2 in a few), against
+  210296 Newton iterations in 87139 beam solves for the partitioned
+  coupling.
 
 Restarted at t = 4.5 s and run on to 9 s, the body motion agrees with the
 uninterrupted run to the precision of the written files (1e-9 rad). With

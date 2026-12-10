@@ -371,7 +371,9 @@ Foam::scalar Foam::BlockEigenSolverOF::solve
         // Note: use sum instead of gSum
         scalar residualSqr = sum(magSqr(blockR));
 
-        // Rigid body rows
+        // Rigid body rows. Serial only, like the body block itself: the
+        // body rows are local and not reduced over processors. rigidBodyEnd
+        // stops parallel runs with a FatalError until stage 4c of #74
         for (label i = bodyRow; i < nRows; ++i)
         {
             residualSqr += sqr(b(i) - Ax(i));

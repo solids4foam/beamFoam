@@ -685,7 +685,13 @@ scalar coupledTotalLagNewtonRaphsonBeam::evolveBeam()
 
             // Monolithic rigidBodyEnd: update the body iterate with its
             // increments. The attachment W, and for a welded joint the end
-            // face, follow the updated body exactly
+            // face, follow the updated body exactly.
+            // setRigidBodyEndIterate() relies on this: it calls
+            // W_.storePrevIter() to make the boundary increment of the
+            // attachment W zero, which holds only while W_ is otherwise
+            // unchanged since its last storePrevIter(). Any change to W_
+            // between here and the next setRigidBodyEndIterate() must keep
+            // the attachment W equal to rigidBodyEndAttachmentW()
             scalar rigidBodyEndIncrementSqr = 0;
 
             if (rigidBodyEndMonolithic())
@@ -726,12 +732,19 @@ scalar coupledTotalLagNewtonRaphsonBeam::evolveBeam()
             // Calculating norm of primary correction variables DW_ & DTheta_
             deltaXNorm = sqrt(sum(magSqr(solVec)) + rigidBodyEndIncrementSqr);
 
-            // Calculating the norm of W_ and Theta_
+            // Calculating the norm of W_ and Theta_, and of the body state
+            // with monolithic coupling, so that deltaXNorm and XNorm count
+            // the same unknowns
             XNorm =
                 sqrt
                 (
                     sum(magSqr(W_.primitiveFieldRef()))
                   + sum(magSqr(Theta_.primitiveFieldRef()))
+                  + (
+                        rigidBodyEndMonolithic()
+                      ? magSqr(rigidBodyEndX_) + magSqr(rigidBodyEndTheta_)
+                      : 0
+                    )
                 );
             reduce(deltaXNorm, sumOp<scalar>());
             reduce(XNorm, sumOp<scalar>());

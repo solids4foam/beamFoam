@@ -682,7 +682,12 @@ void coupledTotalLagNewtonRaphsonBeam::checkRigidBodyEndJacobian()
     // Copies of the fields the check changes, put back after every
     // evaluation so that the check leaves the solution unchanged. The
     // coefficient fields are included because boundary conditions may read
-    // them before they are recomputed
+    // them before they are recomputed.
+    // Maintenance: any state or coefficient field added to this beam model
+    // that the assembly or updateSolutionVariables() changes must be added
+    // to this list and to restore() below. A missing field is not reported:
+    // the run with jacobianCheck is then silently no longer identical to the
+    // run without it (compare the two after such a change)
     auto backup = [](const regIOobject& f)
     {
         return IOobject

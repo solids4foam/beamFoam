@@ -128,7 +128,7 @@ regression::check "Mean force from the beam on the body" \
 
 regression::checkRange "Newton iterations (at most 10% more)" \
     "$(regression::column postProcessing/0/beamConvergenceData.dat \
-        nNewton sum)" 0 29700
+        nNewton sum)" 0 29692
 
 # Restart from t = 4.5 s: the body state is read back from
 # 4.5/uniform/rigidBodyEnd. As in rigidBodyEndPendulum, the rod's undamped

@@ -19,10 +19,10 @@ FoamFile
 beamModel coupledTotalLagNewtonRaphsonBeam;
 
 // Compound pendulum, as rigidBodyEndPendulum but with monolithic coupling: a
-// body pinned to the tip of a short, stiff rod, swinging under gravity. x points down: the rod hangs along +x from its
-// clamp at left, and the body hangs from its tip at (0.5 0 0), with its
-// centre of mass d = 1 m further down. It swings in the x-y plane. The
-// small-angle period is
+// body pinned to the tip of a short, stiff rod, swinging under gravity. x
+// points down: the rod hangs along +x from its clamp at left, and the body
+// hangs from its tip at (0.5 0 0), with its centre of mass d = 1 m further
+// down. It swings in the x-y plane. The small-angle period is
 //     T = 2 pi sqrt((J + m d^2)/(m g d)) = 2.8370 s
 // for m = 10 kg, J = 10 kg m^2 and g = 9.81 m/s^2. The rod is stiff
 // (bending 3 E I/L^3 = 5.9e4 N/m, axial E A/L = 7.9e6 N/m), so the pin

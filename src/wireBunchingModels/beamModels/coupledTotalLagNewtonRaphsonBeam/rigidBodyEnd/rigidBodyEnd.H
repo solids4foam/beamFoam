@@ -66,12 +66,11 @@ Description
                      the stability limit below does not apply.
 
     Stability of the partitioned coupling: with a single coupling iteration
-    (staggered coupling) the body
-    only sees the beam force of the previous solve. For a welded body twisted
-    by the beam, beta deltaT^2 kt/J (kt the torsional stiffness of the beam
-    at the end, J the body's moment of inertia) indicates how hard the
-    coupling is: well below 1 the iterations converge quickly, and around 1
-    and above they slow down and may diverge. This is a guide, not a bound:
+    (staggered coupling) the body only sees the beam force of the previous
+    solve. For a welded body twisted by the beam, beta deltaT^2 kt/J (kt the
+    torsional stiffness of the beam at the end, J the body's moment of
+    inertia) indicates how hard the coupling is: well below 1 the iterations
+    converge quickly, and around 1 and above they slow down and may diverge. This is a guide, not a bound:
     other modes (axial, bending, a pin with an offset centre of mass) have
     their own stiffness-to-inertia ratios. For translation it is
     beta deltaT^2 k/m, with m the body mass and k the beam's stiffness at the
