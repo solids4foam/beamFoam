@@ -37,7 +37,7 @@ beamMomentumContributions
             // seabed of this tutorial before the forces were scaled by L
             kNormal        41379.31; // normal spring stiffness [N/m^3]
             cNormal        41.37931; // normal damping [N s/m^3]
-            kTangential    0.0;     // tangential (stick) stiffness
+            kTangential    0.0;     // tangential (stick) coefficient [N s/m^3]
             muFriction     0.0;     // Coulomb friction coefficient
         }
     }

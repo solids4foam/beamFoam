@@ -31,9 +31,14 @@ Description
     length, as for the distributed load and the Morison drag. With d the
     penetration depth and D = 2R the diameter, the normal force per unit
     length is kNormal*D*d - cNormal*D*(rebound velocity), so kNormal is a
-    pressure per unit penetration [N/m^3] and cNormal [N s/m^3]. The spring
-    part is also added to the Jacobian (implicit); the damping and friction
-    stay explicit.
+    pressure per unit penetration [N/m^3] and cNormal [N s/m^3]. The
+    friction force per unit length is -kTangential*D*Ut while sticking (Ut
+    the sliding velocity along the beam), so kTangential is also
+    [N s/m^3], and it slides once that force reaches muFriction times the
+    normal force; muFriction is dimensionless. To keep the contact of a case
+    written for forces per cell, divide kNormal, cNormal and kTangential by
+    the cell length; muFriction is unchanged. The spring part is also added
+    to the Jacobian (implicit); the damping and friction stay explicit.
 
     The plane is given by groundPoint and groundNormal, or by groundZ as a
     short form for the horizontal plane z = groundZ with normal (0 0 1):
