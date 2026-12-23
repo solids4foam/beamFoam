@@ -137,6 +137,13 @@ tmp<vectorField> beamMomentumContribution::unitTangents
     const beamModel& bm
 ) const
 {
+    // In a parallel run, a processor without beam cells has no points, and
+    // the spline would divide by zero
+    if (bm.mesh().nCells() == 0)
+    {
+        return tmp<vectorField>(new vectorField());
+    }
+
     // Create spline using current beam points and tangents data
     // The 0 argument selects the 0th beam (beam index bI = 0).
     HermiteSpline spline
